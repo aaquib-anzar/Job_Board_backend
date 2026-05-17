@@ -11,6 +11,9 @@ const {
   deleteApplication,
 } = require("../controllers/applicationsController");
 
+//using cloudinary for resume storage(resume)
+//To switch to local storage replace cloudinary upload with multer uplaod 
+
 //router.post("/apply/:jobid", authMiddleware, upload.single("resume"), applyToJob);to save resume in local storage
 router.post(
   "/apply/:jobid",

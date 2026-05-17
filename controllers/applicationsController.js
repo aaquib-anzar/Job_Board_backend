@@ -2,7 +2,7 @@ const Application = require("../models/application.model");
 const Job = require("../models/job.model");
 const User = require("../models/user.model");
 const deleteFromCloudinary = require("../lib/utils/deleteFromCloudinary");
-const sendEmail = require("../lib/utils/sendMail");
+const sendEmail = require("../config/sendMail");
 
 const applyToJob = async (req, res) => {
   try {

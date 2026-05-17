@@ -1,4 +1,4 @@
-const jwt = require("jsonwebtoken")
+const {verifyToken} = require("../config/jwtToken")
 
 const authMiddleware = (req, res, next) => {
     const token = req.cookies.token
@@ -6,7 +6,7 @@ const authMiddleware = (req, res, next) => {
         return res.status(401).json({message:"No token, authorization denied"})
     }
     try {
-        const decoded = jwt.verify(token,process.env.JWT_SECRET)
+        const decoded = verifyToken(token)
         req.user = decoded
         next()
     } catch (error) {

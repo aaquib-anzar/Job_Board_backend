@@ -20,17 +20,16 @@ const applicationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["pending","reviewed", "accepted", "rejected"],
+      enum: ["pending", "reviewed", "accepted", "rejected"],
       default: "pending",
     },
     resumePublicId: {
       type: String,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
-
-//compound unique index to prevent duplications
+// Prevent duplicate applications — one applicant can apply to a job only once
 applicationSchema.index({ applicant: 1, job: 1 }, { unique: true });
 
 const Application = mongoose.model("Application", applicationSchema);

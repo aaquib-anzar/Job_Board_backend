@@ -1,22 +1,25 @@
 const nodemailer = require("nodemailer")
+const {EMAIL_USER, EMAIL_PASSWORD} = require("./config")
 
-const sendMail = async(to, subject, text) => {
+const sendMail = async(to, subject, text, html = null) => {
 try {
     const transporter = nodemailer.createTransport({
         service:"gmail",
         auth:{
-            user:process.env.EMAIL_USER,
-            pass:process.env.EMAIL_PASSWORD
+            user:EMAIL_USER,
+            pass:EMAIL_PASSWORD
         }
     })
     const mailOptions = {
-        from: `"Job Board" <${process.env.EMAIL_USER}>`,
+        from: `"Job Board" <${EMAIL_USER}>`,
         to,
         subject,
-        text
+        text,
+        ...(html && {html})
     }
-    await transporter.sendMail(mailOptions)
+    const result = await transporter.sendMail(mailOptions)
     console.log(`✅ Email sent to ${to}`);
+    return result
 } catch (error) {
     console.error("❌ Email Error:", error.message);
 }

@@ -15,7 +15,7 @@ const router = express.Router();
 
 router.get("/profile", authMiddleware, profile); //done
 router.get("/logout", logutUser); //done
-router.post("/signup", registerUser); //done
+router.post("/register", registerUser); //done
 router.post("/signin", loginUser); //done
 router.post("/google-login",googleLogin)//done
 router.post("/forgot-password", forgotPassword);

@@ -7,6 +7,15 @@ const createJob = async (req, res) => {
     if (req.user.role !== "employer") {
       return res.status(403).json({ message: "Only employer post jobs" });
     }
+
+    if (!title || !company || !location || !description) {
+      return res
+        .status(400)
+        .json({
+          message: "Title, company, location and description are required",
+        });
+    }
+    
     const job = new Job({
       title,
       company,
@@ -38,8 +47,8 @@ const getJobs = async (req, res) => {
     if (jobType) {
       filter.jobType = jobType;
     }
-    if(title){
-      filter.title = { $regex: title.trim(), $options: "i"}
+    if (title) {
+      filter.title = { $regex: title.trim(), $options: "i" };
     }
 
     /*if (search) {
@@ -49,7 +58,9 @@ const getJobs = async (req, res) => {
       ];
     }*/
 
-    const jobs = await Job.find(filter).sort({ createdAt: -1 }).populate("postedBy", "name email role");
+    const jobs = await Job.find(filter)
+      .sort({ createdAt: -1 })
+      .populate("postedBy", "name email role");
     res.status(200).json(jobs);
   } catch (error) {
     console.error("Get Jobs Error:", error.message);
@@ -61,7 +72,7 @@ const getJobById = async (req, res) => {
     const jobId = req.params.id;
     const job = await Job.findById(jobId).populate(
       "postedBy",
-      "name email role"
+      "name email role",
     );
 
     if (!job) return res.status(404).josn({ message: "No job found!" });
@@ -73,7 +84,6 @@ const getJobById = async (req, res) => {
   }
 };
 const updateJob = async (req, res) => {
-  
   try {
     const jobId = req.params.id;
     const updates = req.body;
@@ -93,7 +103,7 @@ const updateJob = async (req, res) => {
 };
 const deleteJobById = async (req, res) => {
   try {
-    const {id} = req.params;
+    const { id } = req.params;
     if (req.user.role !== "employer") {
       return res.status(403).json({ message: "Only employer can delete jobs" });
     }
@@ -107,20 +117,22 @@ const deleteJobById = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
-const jobPosted = async(req, res) => {
+const jobPosted = async (req, res) => {
   try {
-    const{userId, role} = req.user
-    if(role === "applicant"){
-      return res.status(403).json({message:"Only Employer can see their posted jobs."})
+    const { userId, role } = req.user;
+    if (role === "applicant") {
+      return res
+        .status(403)
+        .json({ message: "Only Employer can see their posted jobs." });
     }
-    const jobs = await Job.find({postedBy:userId}).sort({createdAt:-1})
+    const jobs = await Job.find({ postedBy: userId }).sort({ createdAt: -1 });
 
-    res.status(200).json({jobs:jobs})
+    res.status(200).json({ jobs: jobs });
   } catch (error) {
     console.error("Job Posted Error:", error.message);
     res.status(500).json({ message: "Server error" });
   }
-}
+};
 
 module.exports = {
   createJob,

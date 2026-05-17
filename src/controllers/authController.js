@@ -1,13 +1,29 @@
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const { generateTokenAndSetCookie } = require("../lib/utils/generateToken");
+const { OAuth2Client } = require("google-auth-library");
+const {
+  generateTokenAndSetCookie,
+  verifyToken,
+} = require("../config/jwtToken");
 const User = require("../models/user.model");
-const {OAuth2Client} = require("google-auth-library")
+const {GOOGLE_CLIENT_ID} = require("../config/config")
+const client = new OAuth2Client(GOOGLE_CLIENT_ID);
 
 const registerUser = async (req, res) => {
-  try {
-    const { name, email, password, role } = req.body;
+  const { name, email, password, role } = req.body;
+  if (!name || !email || !password) {
+    return res.status(400).json({ message: "All fields are required" });
+  }
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    return res.status(400).json({ message: "Invalid email format" });
+  }
+  if (password.length < 6) {
+    return res
+      .status(400)
+      .json({ message: "Password must be at least 6 characters" });
+  }
 
+  try {
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(400).json({ message: "User already exists." });
@@ -17,16 +33,15 @@ const registerUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = new User({
-      name,
-      email,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
       password: hashedPassword,
       role,
     });
 
-    if (newUser) {
-      generateTokenAndSetCookie(newUser._id, newUser.role, res);
-      await newUser.save();
-    }
+    await newUser.save();
+    generateTokenAndSetCookie(newUser._id, newUser.role, res);
+
     return res.status(201).json({
       message: "User created successfully",
       user: {
@@ -55,17 +70,17 @@ const loginUser = async (req, res) => {
     const user = await User.findOne({ email });
 
     if (!user) {
-      return res.status(400).json({ message: "No User found!!" });
+      return res.status(400).json({ message: "Invalid email or password!" });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
-      return res.status(400).json({ message: "Invalid password!!" });
+      return res.status(400).json({ message: "Invalid email or password!" });
     }
     generateTokenAndSetCookie(user._id, user.role, res);
 
-    return res.status(201).json({
+    return res.status(200).json({
       message: "Login successfully",
       user: {
         id: user._id,
@@ -79,34 +94,47 @@ const loginUser = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
-const googleLogin = async(req, res) => {
-  const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
-  const {token} = req.body
+const googleLogin = async (req, res) => {
+
+  const { token } = req.body;
 
   try {
-    const ticket =  await client.verifyIdToken({idToken:token, audience:process.env.GOOGLE_CLIENT_ID})
+    const ticket = await client.verifyIdToken({
+      idToken: token,
+      audience: GOOGLE_CLIENT_ID,
+    });
 
-    const payload = ticket.getPayload()
-    const{email, name, picture, sub} = payload
+    const payload = ticket.getPayload();
+    const { email, sub } = payload;
 
-    let user = await User.findOne({email})
+    let user = await User.findOne({ email });
 
-    if(!user) 
-    return res.status(302).json({redirect:true, url:`${process.env.BASE_URL }/signup`})
+    if (!user)
+      return res
+        .status(404)
+        .json({ redirect: true, url: `${process.env.BASE_URL}/signup` });
 
-    if(!user.googleId){
-      user.googleId = sub
-      await user.save()
+    if (!user.googleId) {
+      user.googleId = sub;
+      await user.save();
     }
 
-    generateTokenAndSetCookie(user._id, user.role, res)
+    generateTokenAndSetCookie(user._id, user.role, res);
 
-    res.json({ success: true, user });
+    res.json({
+      success: true,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
   } catch (error) {
-    console.error('Google token verification failed:', error);
-    res.status(401).json({ success: false, message: 'Unauthorized' });
+    console.error("Google token verification failed:", error);
+    res.status(401).json({ success: false, message: "Unauthorized" });
   }
-}
+};
 
 const logutUser = (req, res) => {
   try {
@@ -125,7 +153,7 @@ const logutUser = (req, res) => {
 const profile = async (req, res) => {
   try {
     const user = await User.findById(req.user.userId).select(
-      "-password -googleId"
+      "-password -googleId",
     );
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -162,7 +190,7 @@ const resetPassword = async (req, res) => {
   try {
     const { token } = req.params;
     const { newPassword } = req.body;
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = verifyToken(token);
     const user = await User.findById(decoded.id);
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -224,5 +252,5 @@ module.exports = {
   forgotPassword,
   resetPassword,
   updateProfile,
-  googleLogin
+  googleLogin,
 };
